@@ -1,0 +1,168 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - uid: string (required)
+    //   - nome: string (required)
+    //   - email: string (required, format: email)
+    //   - celular: string (optional)
+    //   - role: string (required, enum: ['user', 'admin'])
+    //
+    // Collection: quiz_results
+    // Document ID: {resultId}
+    // Fields:
+    //   - userId: string (required)
+    //   - total: number (required)
+    //   - categories: map (required)
+    //   - timestamp: number (required)
+    //
+    // Collection: slots
+    // Document ID: {slotId}
+    // Fields:
+    //   - id: string (required)
+    //   - label: string (required)
+    //   - timestamp: number (required)
+    //   - status: string (required, enum: ['aberto', 'reservado', 'confirmado', 'indisponivel'])
+    //   - consultantId: string (required)
+    //   - consultantEmail: string (required)
+    //   - dia: string (required)
+    //   - inicio: string (required)
+    //   - fim: string (required)
+    //
+    // Collection: appointments
+    // Document ID: {appointmentId}
+    // Fields:
+    //   - id: string (required)
+    //   - userId: string (required)
+    //   - slotId: string (required)
+    //   - status: string (required, enum: ['pendente', 'aprovado', 'cancelado'])
+    //   - consultorEmail: string (optional)
+    //
+    // Collection: consultants
+    // Document ID: {consultantId}
+    // Fields:
+    //   - id: string (required)
+    //   - nome: string (required)
+    //   - email: string (required, format: email)
+    //   - status: string (required, enum: ['ATIVO', 'INATIVO'])
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (
+          (request.auth.token.email == "sof.financas.ufmg@gmail.com" && request.auth.token.email_verified == true) ||
+          (request.auth.token.email == "guimalcantara@gmail.com" && request.auth.token.email_verified == true) ||
+          (request.auth.token.email == "aureliano.bressan@gmail.com" && request.auth.token.email_verified == true) ||
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+        );
+    }
+
+    function isConsultant() {
+      return isAuthenticated() && 
+        exists(/databases/$(database)/documents/consultants/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/consultants/1); // Temporary for initial test if UID not mapped
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.uid is string && data.uid.size() > 0 &&
+               data.nome is string && data.nome.size() > 0 && data.nome.size() < 100 &&
+               isValidEmail(data.email) &&
+               data.role in ['user', 'admin'];
+      }
+
+      allow read: if isOwner(userId) || isAdmin();
+      
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && 
+                      (request.resource.data.role == 'user' || isAdmin());
+      
+      allow update: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && 
+                      (request.resource.data.role == resource.data.role || isAdmin());
+    }
+
+    match /quiz_results/{resultId} {
+      function isValidQuizResult(data) {
+        return data.userId is string && data.userId == request.auth.uid &&
+               data.total is number && data.total >= 0 && data.total <= 95 &&
+               data.categories is map &&
+               data.timestamp is number;
+      }
+
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidQuizResult(request.resource.data);
+      allow update, delete: if false; // Results are immutable for users
+    }
+
+    match /slots/{slotId} {
+      function isValidSlot(data) {
+        return data.id is string && data.label is string && data.label.size() < 200 &&
+               data.timestamp is number &&
+               data.status in ['aberto', 'reservado', 'confirmado', 'indisponivel'] &&
+               data.consultantId is string &&
+               data.consultantEmail is string &&
+               data.dia is string &&
+               data.inicio is string &&
+               data.fim is string;
+      }
+
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() || (isAuthenticated() && request.auth.token.email == request.resource.data.consultantEmail && isValidSlot(request.resource.data));
+      allow delete: if isAdmin() || (isAuthenticated() && request.auth.token.email == resource.data.consultantEmail);
+    }
+
+    match /appointments/{appointmentId} {
+      function isValidAppointment(data) {
+        return data.id is string &&
+               data.userId is string && data.userId == request.auth.uid &&
+               data.slotId is string &&
+               data.status in ['pendente', 'aprovado', 'cancelado'];
+      }
+
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidAppointment(request.resource.data);
+      allow update: if isAdmin() || (isOwner(resource.data.userId) && request.resource.data.status == 'cancelado' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+    }
+
+    match /consultants/{consultantId} {
+      function isValidConsultant(data) {
+        return data.id is string && data.nome is string && isValidEmail(data.email) &&
+               data.status in ['ATIVO', 'INATIVO'] &&
+               (!('role' in data) || data.role in ['admin', 'sof_consultant', 'consultant', 'user']);
+      }
+
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() && isValidConsultant(request.resource.data);
+    }
+  }
+}

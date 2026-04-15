@@ -1,0 +1,93 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "nome": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "celular": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "admin"] }
+      },
+      "required": ["uid", "nome", "email", "role"]
+    },
+    "QuizResult": {
+      "title": "QuizResult",
+      "description": "Result of a financial aptitude quiz",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "total": { "type": "number" },
+        "categories": { "type": "object" },
+        "timestamp": { "type": "number" }
+      },
+      "required": ["userId", "total", "categories", "timestamp"]
+    },
+    "Slot": {
+      "title": "Slot",
+      "description": "Available time slot for consultation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "label": { "type": "string" },
+        "timestamp": { "type": "number" },
+        "status": { "type": "string", "enum": ["aberto", "reservado", "confirmado", "indisponivel"] },
+        "consultantId": { "type": "string" },
+        "consultantEmail": { "type": "string" },
+        "dia": { "type": "string" },
+        "inicio": { "type": "string" },
+        "fim": { "type": "string" }
+      },
+      "required": ["id", "label", "timestamp", "status", "consultantId", "consultantEmail", "dia", "inicio", "fim"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "A consultation appointment request",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "slotId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pendente", "aprovado", "cancelado"] },
+        "consultorEmail": { "type": "string" }
+      },
+      "required": ["id", "userId", "slotId", "status"]
+    },
+    "Consultant": {
+      "title": "Consultant",
+      "description": "Consultant profile and status",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "nome": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "status": { "type": "string", "enum": ["ATIVO", "INATIVO"] }
+      },
+      "required": ["id", "nome", "email", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/quiz_results/{resultId}": {
+      "schema": "QuizResult",
+      "description": "Stored quiz results"
+    },
+    "/slots/{slotId}": {
+      "schema": "Slot",
+      "description": "Available consultation slots"
+    },
+    "/appointments/{appointmentId}": {
+      "schema": "Appointment",
+      "description": "Appointment requests and confirmations"
+    },
+    "/consultants/{consultantId}": {
+      "schema": "Consultant",
+      "description": "Database of authorized consultants"
+    }
+  }
+}

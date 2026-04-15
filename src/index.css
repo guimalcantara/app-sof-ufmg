@@ -1,0 +1,58 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Playfair Display", serif;
+
+  --color-background: oklch(0.98 0.005 240);
+  --color-foreground: oklch(0.15 0.02 240);
+  
+  --color-card: oklch(1 0 0);
+  --color-card-foreground: oklch(0.15 0.02 240);
+  
+  --color-popover: oklch(1 0 0);
+  --color-popover-foreground: oklch(0.15 0.02 240);
+  
+  --color-primary: #0059a4; /* SOF Blue */
+  --color-primary-foreground: #ffffff;
+  
+  --color-secondary: #27ae60; /* SOF Green */
+  --color-secondary-foreground: #ffffff;
+  
+  --color-destructive: #c0392b; /* SOF Red */
+  --color-destructive-foreground: #ffffff;
+  
+  --color-accent: #0059a4;
+  --color-accent-foreground: #ffffff;
+  
+  --color-sof-blue: #0059a4;
+  --color-sof-green: #27ae60;
+  --color-sof-red: #c0392b;
+  --color-sof-black: #1a1a1a;
+  
+  --color-border: oklch(0.92 0.01 240);
+  --color-input: oklch(0.92 0.01 240);
+  --color-ring: oklch(0.25 0.08 240);
+  
+  --radius-lg: 0.75rem;
+  --radius-md: calc(0.75rem - 2px);
+  --radius-sm: calc(0.75rem - 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
